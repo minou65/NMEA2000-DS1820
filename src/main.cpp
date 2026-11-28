@@ -10,7 +10,7 @@
 
 #include "Config.h"
 #include "common.h"
-#include "webhandling.h"
+#include "handleWeb.h"
 
 #include <build_version.h>
 
@@ -115,8 +115,9 @@ void SetSystemTime(uint16_t DaysSince1970, double SecondsSinceMidnight) {
     LastTimeUpdate = millis();
 
     char timeStr[64];
-    struct tm* timeinfo = localtime(&timestamp);
-    strftime(timeStr, sizeof(timeStr), "%Y-%m-%d %H:%M:%S", timeinfo);
+    struct tm timeinfo;
+    gmtime_r(&timestamp, &timeinfo);
+    strftime(timeStr, sizeof(timeStr), "%Y-%m-%d %H:%M:%S", &timeinfo);
     eventLogger.logf("System time set from NMEA2000: %s UTC", timeStr);
 }
 
@@ -180,9 +181,6 @@ void ParseN2kGNSS(const tN2kMsg& N2kMsg) {
 // ============================================================================
 // NMEA2000 CALLBACK
 // ============================================================================
-void OnN2kOpen() {
-}
-
 void handleN2kMessages(const tN2kMsg& N2kMsg_) {
     for (uint8_t i_ = 0; NMEA2000Handlers[i_].PGN != 0; i_++) {
         if (N2kMsg_.PGN == NMEA2000Handlers[i_].PGN) {
@@ -575,12 +573,6 @@ void SendTemperatur(Sensor* sensor, uint8_t deviceIndex) {
             NMEA2000.SendMsg(N2kMsg_, deviceIndex);
         }
 
-        if (sensor->ProductScheduler.IsTime()) {
-            sensor->ProductScheduler.UpdateNextTime();
-            NMEA2000.SendProductInformation(deviceIndex);
-            NMEA2000.SendConfigurationInformation(deviceIndex);
-		}
-
         if (debugMode) {
             eventLogger.logf("Sent temperature %.2f°C for sensor %u (source %u, sid %u)", 
                 sensor->GetSensorValue(), deviceIndex, TempSource_, sid_);
@@ -813,7 +805,7 @@ void setup() {
     LOG_OK("Sensor objects linked");
 
         // init wifi
-    wifiInit();
+    setupWeb();
     LOG_OK("WiFi initialized");
 
     LOG_INFO("starting NMEA 2000 initialization...");
@@ -821,7 +813,6 @@ void setup() {
     Preferences prefs_;
     prefs_.begin("n2k", false);  // read-write
     
-    bool prefsChanged_ = false;
     size_t deviceCount_ = sizeof(gN2KSource) / sizeof(gN2KSource[0]);
     
     for (size_t i_ = 0; i_ < deviceCount_; ++i_) {
@@ -841,7 +832,6 @@ void setup() {
             // Erste Inbetriebnahme: MAC-basierte Adresse speichern
             gN2KSource[i_] = defaultAddr_;
             prefs_.putUChar(key_, defaultAddr_);
-            prefsChanged_ = true;
             LOG_DEBUG_AT(1, "First boot: Set N2KSource%u = %u (MAC-based)", (unsigned)i_, defaultAddr_);
         } else {
             gN2KSource[i_] = val_;
@@ -880,7 +870,6 @@ void setup() {
     
     NMEA2000.SetDeviceCount(activeDeviceCount_);
 
-    NMEA2000.SetOnOpen(OnN2kOpen);
     NMEA2000.SetMsgHandler(handleN2kMessages);
 
     NMEA2000.EnableForward(false);
@@ -910,7 +899,7 @@ void setup() {
 }
 
 void loop() {
-    wifiLoop();
+    loopWeb();
 
     Sensor* sensor_ = &Sensor1;
     uint8_t deviceIndex_ = 0;
@@ -955,13 +944,6 @@ void loop() {
     esp_task_wdt_reset();
 }
 
-double GetTemperatur(int Index) {
-    double T_;
-    T_ = sensors.getTempCByIndex(Index);
-    //if (T == -127) T = 9.99;
-    return T_;
-}
-
 void loop2(void* parameter) {
     esp_task_wdt_add(NULL);
     for (;;) {
@@ -970,6 +952,7 @@ void loop2(void* parameter) {
         
         Sensor* sensor_ = &Sensor1;
         uint8_t sensorNum_ = 1;
+        uint8_t deviceIndex_ = 0;
         
         while (sensor_ != nullptr) {
             if (sensor_->isActive()) {
@@ -985,13 +968,14 @@ void loop2(void* parameter) {
                 double previousMax_ = sensor_->GetMaxTemperature();
                 sensor_->SetSensorValue(temp_);
 
-                if (temp_ != -127 && temp_ > previousMax_) {
-                    sensor_->UpdateMaxTemperature(temp_);
+                double currentTemperature_ = sensor_->GetSensorValue();
+                if (currentTemperature_ != -127.0 && currentTemperature_ > previousMax_) {
+                    sensor_->UpdateMaxTemperature(currentTemperature_);
                     
                     Preferences pref_;
                     pref_.begin("ds1820", false);
-                    String maxKey_ = "max_" + String(sensorNum_ - 1);
-                    String timeKey_ = "time_" + String(sensorNum_ - 1);
+                    String maxKey_ = "max_" + String(deviceIndex_);
+                    String timeKey_ = "time_" + String(deviceIndex_);
                     pref_.putDouble(maxKey_.c_str(), sensor_->GetMaxTemperature());
                     
                     time_t maxTime_ = sensor_->GetMaxTemperatureTime();
@@ -1001,10 +985,11 @@ void loop2(void* parameter) {
                         char timeStr_[64];
                         struct tm* timeinfo_ = localtime(&maxTime_);
                         strftime(timeStr_, sizeof(timeStr_), "%Y-%m-%d %H:%M:%S", timeinfo_);
-                        LOG_INFO("New max temp %.2f°C saved for Sensor%u at %s", temp_, sensorNum_, timeStr_);
+                        LOG_INFO("New max temp %.2f°C saved for Sensor%u at %s", currentTemperature_, sensorNum_, timeStr_);
                     }
                     pref_.end();
                 }
+                deviceIndex_++;
             }
             
             sensor_ = (Sensor*)sensor_->getNext();

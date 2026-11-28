@@ -1,7 +1,7 @@
-// webhandling.h
+// handleWeb.h
 
-#ifndef _WEBHANDLING_h
-#define _WEBHANDLING_h
+#ifndef _HANDLE_WEB_H
+#define _HANDLE_WEB_H
 
 #include <Arduino.h>
 #include "common.h"
@@ -78,8 +78,8 @@ const char wifiInitialApPassword[] PROGMEM = "123456789";
 
 #define ON_LEVEL HIGH
 
-void wifiInit();
-void wifiLoop();
+void setupWeb();
+void loopWeb();
 
 extern bool debugMode;
 

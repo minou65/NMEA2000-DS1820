@@ -3,34 +3,36 @@
 ## Table of contents
 
 - [NMEA2000-DS1820 Temperature Monitor](#nmea2000-ds1820-temperature-monitor)
-	- [Table of contents](#table-of-contents)
-	- [Description](#description)
-	- [Features](#features)
-	- [Schema](#schema)
-	- [NMEA 2000](#nmea-2000)
-	- [Libraries](#libraries)
-	- [Part list](#part-list)
-	- [Configuration](#configuration)
-		- [System Configuration](#system-configuration)
-			- [Thing name](#thing-name)
-			- [AP password](#ap-password)
-			- [WiFi SSID](#wifi-ssid)
-			- [WiFi password](#wifi-password)
-			- [AP offline mode after (minutes)](#ap-offline-mode-after-minutes)
-		- [NMEA 2000 Settings](#nmea-2000-settings)
-			- [Instance](#instance)
-			- [SID](#sid)
-		- [Sensor](#sensor)
-			- [Source](#source)
-			- [Threshold (C)](#threshold-c)
-			- [Method](#method)
-			- [Alert Description](#alert-description)
-			- [Temporary silence time (minutes)](#temporary-silence-time-minutes)
-	- [Default Password](#default-password)
-	- [Default IP address](#default-ip-address)
-	- [Firmware Update](#firmware-update)
-	- [Blinking codes](#blinking-codes)
-	- [Reset](#reset)
+  - [Table of contents](#table-of-contents)
+  - [Description](#description)
+  - [Features](#features)
+  - [Schema](#schema)
+  - [NMEA 2000](#nmea-2000)
+  - [Important Hint](#important-hint)
+  - [Libraries](#libraries)
+  - [Build](#build)
+  - [Part list](#part-list)
+  - [Configuration](#configuration)
+    - [System Configuration](#system-configuration)
+      - [Thing name](#thing-name)
+      - [AP password](#ap-password)
+      - [WiFi SSID](#wifi-ssid)
+      - [WiFi password](#wifi-password)
+      - [AP offline mode after (minutes)](#ap-offline-mode-after-minutes)
+    - [NMEA 2000 Settings](#nmea-2000-settings)
+      - [Instance](#instance)
+      - [SID](#sid)
+    - [Sensor](#sensor)
+      - [Source](#source)
+      - [Threshold (C)](#threshold-c)
+      - [Method](#method)
+      - [Alert Description](#alert-description)
+      - [Temporary silence time (minutes)](#temporary-silence-time-minutes)
+  - [Default Password](#default-password)
+  - [Default IP address](#default-ip-address)
+  - [Firmware Update](#firmware-update)
+  - [Blinking codes](#blinking-codes)
+  - [Reset](#reset)
 
 ## Description
 
@@ -72,21 +74,41 @@ The device receives:
 
 - 126984, Alert response
 
+## Important Hint
+
+Although this project communicates using NMEA2000, neither the device nor its software is certified or officially approved as an NMEA2000 product. Full compliance with every detail of the NMEA2000 specification is not guaranteed. Connecting this device to an NMEA2000 network is your responsibility and at your own risk.
+
 ## Libraries
 
-The software has been created using Visual Studio with the Visual Micro add-on. To build it, you also need these libraries:
+The project uses PlatformIO and the Arduino framework for ESP32. PlatformIO resolves libraries from the directories configured in `platformio.ini`:
 
-- [OneWire (2.3.7)](https://github.com/PaulStoffregen/OneWire)
-- [DallasTemperature (3.9.0)](https://github.com/milesburton/Arduino-Temperature-Control-Library)
+- `..\..\Libs\External`
+- `..\..\Libs\Private`
+- `..\..\Libs\NMEA`
+
+These directories are outside this repository and must be available at those relative paths. They contain the project's library dependencies, including:
+
+- [OneWire](https://github.com/PaulStoffregen/OneWire)
+- [DallasTemperature](https://github.com/milesburton/Arduino-Temperature-Control-Library)
 - [NMEA2000](https://github.com/ttlappalainen/NMEA2000)
 - [NMEA2000_esp32](https://github.com/ttlappalainen/NMEA2000_esp32)
 - [NMEA2000_AlertMessages](https://github.com/minou65/NMEA2000-AlertMessages)
-- [AsyncTCP (3.2.6)](https://github.com/ESP32Async/AsyncTCP)
-- [ESPAsyncWebServer (3.3.12)](https://github.com/ESP32Async/ESPAsyncWebServer)
-- [WebSerial (2.0.7)](https://github.com/ayushsharma82/WebSerial)
+- [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
+- [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer)
 - [IotWebConf](https://github.com/minou65/IotWebConf)
-- [IotWebConfAsync (1.0.2)](https://github.com/minou65/IotWebConfAsync)
+- [IotWebConfAsync](https://github.com/minou65/IotWebConfAsync)
 - [IotWebRoot](https://github.com/minou65/IotWebRoot)
+- EventLogger, RebootManager and Neotimer
+
+The `ESPAsyncWebServer.h` header is required by IotWebConfAsync. If it is missing during compilation, check that ESPAsyncWebServer and its AsyncTCP dependency are present in the configured library directories.
+
+## Build
+
+Install PlatformIO Core or the PlatformIO IDE extension, ensure the library directories above are populated, then build the configured ESP32 environment from the repository root:
+
+```sh
+pio run -e wemos_d1_mini32
+```
 
 ## Part list
 

@@ -1,9 +1,7 @@
 #include <Arduino.h>
-#include <Preferences.h>
 #include <WiFi.h>
-#include <esp_task_wdt.h>
 
-#include "webhandling.h"
+#include "handleWeb.h"
 #include "favicon.h"
 #include "neotimer.h"
 
@@ -16,7 +14,6 @@
 
 #include <EventLogger.h>
 
-extern void UpdateAlertSystem();
 extern const char* N2kEnumAlertTypeToStr(tN2kAlertType enumVal);
 extern const char* N2kEnumAlertTypeToStr(tN2kAlertState enumVal);
 
@@ -69,8 +66,6 @@ protected:
         return AsyncTabHtmlFormatProvider::getFormEnd() + String(FPSTR(html_form_end));
     }
 };
-CustomHtmlFormatProvider* customHtmlFormatProvider = nullptr;
-
 void handleData(AsyncWebServerRequest* request);
 void handleRoot(AsyncWebServerRequest* request);
 void handlePost(AsyncWebServerRequest* request);
@@ -82,7 +77,6 @@ void configSaved();
 void wifiConnected();
 
 bool gParamsChanged = true;
-bool gSaveParams = false;
 bool ShouldReboot = false;
 uint8_t APModeOfflineTime = 0;
 
@@ -90,7 +84,7 @@ DNSServer dnsServer;
 AsyncWebServer server(80);
 AsyncWebServerWrapper asyncWebServerWrapper(&server);
 AsyncUpdateServer AsyncUpdater;
-Neotimer APModeTimer = Neotimer();
+Neotimer APModeTimer;
 
 // TAB-VERSION verwenden!
 AsyncIotWebConfTab iotWebConf(thingName, &dnsServer, &asyncWebServerWrapper, wifiInitialApPassword, CONFIG_VERSION);
@@ -107,7 +101,7 @@ void resetAllSensors() {
     }
 }
 
-void wifiInit() {
+void setupWeb() {
     iotWebConf.setStatusPin(STATUS_PIN, ON_LEVEL);
     iotWebConf.setConfigPin(CONFIG_PIN);
 
@@ -193,16 +187,9 @@ void wifiInit() {
     }
 }
 
-void wifiLoop() {
+void loopWeb() {
     iotWebConf.doLoop();
    
-    if (gSaveParams) {
-        eventLogger.log(F("Parameters are changed,save them"));
-
-        iotWebConf.saveConfig();
-        gSaveParams = false;
-    }
-
     if (APModeTimer.done()) {
         eventLogger.log(F("AP mode offline time reached"));
         iotWebConf.goOffLine();
@@ -234,7 +221,7 @@ void handleData(AsyncWebServerRequest* request) {
             time_t maxTime_ = sensor_->GetMaxTemperatureTime();
             if (maxTime_ > 0) {
                 struct tm timeinfo_;
-                localtime_r(&maxTime_, &timeinfo_);
+                gmtime_r(&maxTime_, &timeinfo_);
                 char timeStr_[25];
                 strftime(timeStr_, sizeof(timeStr_), "%d.%m.%Y %H:%M UTC", &timeinfo_);
                 json_ += ",\"sensor" + String(i_) + "_max_time\":\"" + String(timeStr_) + "\"";
@@ -243,7 +230,7 @@ void handleData(AsyncWebServerRequest* request) {
                 json_ += ",\"sensor" + String(i_) + "_max_time\":\"--\"";
             }
         }
-        sensor_ = (Sensor*)sensor_->getNext();
+        sensor_ = sensor_->getNext();
         i_++;
     }
     json_ += "}";
@@ -268,7 +255,7 @@ protected:
                 s_ += "   var elemMax" + String(i_) + " = document.getElementById('sensor" + String(i_) + "_max'); \n";
                 s_ += "   if(elemMax" + String(i_) + ") elemMax" + String(i_) + ".innerHTML = jsonData.sensor" + String(i_) + "_max + \"&deg;C (\" + jsonData.sensor" + String(i_) + "_max_time + \")\" \n";
             }
-            sensor_ = (Sensor*)sensor_->getNext();
+            sensor_ = sensor_->getNext();
             i_++;
         }
         s_ += F("}\n");
@@ -347,7 +334,7 @@ void handleRoot(AsyncWebServerRequest* request) {
         if (sensor_->isActive()) {
             response_->print(fp_.getHtmlTableRowSpan(String(sensor_->GetLocationValue()) + ": ", "no data", "sensor" + String(i_)));
         }
-        sensor_ = (Sensor*)sensor_->getNext();
+        sensor_ = sensor_->getNext();
         i_++;
     }
 
@@ -382,7 +369,7 @@ void handleRoot(AsyncWebServerRequest* request) {
                 hasAlerts_ = true;
             }
         }
-        sensor_ = (Sensor*)sensor_->getNext();
+        sensor_ = sensor_->getNext();
         i_++;
     }
 
@@ -415,7 +402,7 @@ void handleRoot(AsyncWebServerRequest* request) {
         if (sensor_->isActive()) {
             response_->print(fp_.getHtmlTableRowSpan(String(sensor_->GetLocationValue()) + " Max: ", "no data", "sensor" + String(i_) + "_max"));
         }
-        sensor_ = (Sensor*)sensor_->getNext();
+        sensor_ = sensor_->getNext();
         i_++;
     }
 

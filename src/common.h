@@ -11,7 +11,6 @@ extern int8_t DeviceCount;
 
 extern char Version[];
 extern bool gParamsChanged;
-extern bool gSaveParams;
 
 
 #endif
